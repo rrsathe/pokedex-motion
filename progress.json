@@ -1,6 +1,6 @@
 {
-  "phase": "phase-4",
-  "completed": ["phase-1", "phase-2", "phase-3", "phase-4"],
-  "pending": ["phase-5", "phase-6"],
-  "notes": "Built home list, PokedexBrowser, SortSheet, FilterSheet, Generations hub, loading and 404 pages"
+  "phase": "phase-5",
+  "completed": ["phase-1", "phase-2", "phase-3", "phase-4", "phase-5"],
+  "pending": ["phase-6"],
+  "notes": "Built /pokemon/[id] detail shell, About, Stats, and Evolution tabs"
 }
