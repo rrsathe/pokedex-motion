@@ -1,6 +1,6 @@
 {
-  "phase": "phase-1",
-  "completed": ["phase-1"],
-  "pending": ["phase-2", "phase-3", "phase-4", "phase-5", "phase-6"],
-  "notes": "Scaffolded Next.js 16.5.3 App Router + TypeScript + Tailwind CSS + Vitest"
+  "phase": "phase-2",
+  "completed": ["phase-1", "phase-2"],
+  "pending": ["phase-3", "phase-4", "phase-5", "phase-6"],
+  "notes": "Seeded all 1,025 National Pokédex species and 18x18 type chart from PokéAPI v2"
 }
