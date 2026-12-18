@@ -1,6 +1,13 @@
 {
-  "phase": "phase-5",
-  "completed": ["phase-1", "phase-2", "phase-3", "phase-4", "phase-5"],
-  "pending": ["phase-6"],
-  "notes": "Built /pokemon/[id] detail shell, About, Stats, and Evolution tabs"
+  "phase": "phase-6",
+  "completed": [
+    "phase-1",
+    "phase-2",
+    "phase-3",
+    "phase-4",
+    "phase-5",
+    "phase-6"
+  ],
+  "pending": [],
+  "notes": "Verified typecheck, lint, 17/17 Vitest tests, Next.js production build (95 static pages), and live HTTP route checks."
 }
