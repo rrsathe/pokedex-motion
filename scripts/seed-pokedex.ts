@@ -637,7 +637,7 @@ async function main(): Promise<void> {
 
   // Integrity validation
   for (const entry of entries) {
-    if (!entry.name || !entry.spriteUrl || entry.types.length === 0) {
+    if (!entry.name || !entry.spriteUrl || !entry.types[0]) {
       throw new Error(`Invalid entry for #${entry.id}`);
     }
     if (/[\f\n\r\u00ad]/.test(entry.flavorText)) {
