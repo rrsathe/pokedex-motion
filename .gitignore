@@ -43,3 +43,11 @@ next-env.d.ts
 # pokedex cache & downloaded sprites
 /.cache/
 /public/sprites/
+
+# local IDE, keystores & native build artifacts
+.vscode/
+.idea/
+*.keystore
+*.jks
+.gradle/
+/dist/

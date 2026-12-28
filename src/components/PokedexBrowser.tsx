@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, X } from "lucide-react";
+import { Heart, X } from "lucide-react";
+import { usePokedexStore } from "@/context/PokedexStore";
 import {
   applyFiltersAndSort,
   countActiveFilters,
@@ -13,11 +14,12 @@ import {
 } from "@/lib/filter";
 import { getGenerationMeta } from "@/lib/generations";
 import { TYPE_THEME } from "@/lib/type-theme";
-import type { PokemonListItem } from "@/types/pokedex";
+import type { PokemonListItem, PokemonType } from "@/types/pokedex";
 import { FilterSheet } from "./FilterSheet";
+import { ExpandableSearchBar } from "./motion/ExpandableSearchBar";
 import { PokedexHeader } from "./PokedexHeader";
 import { PokemonCard } from "./PokemonCard";
-import { SortSheet } from "./SortSheet";
+import { TeamBuilderTray } from "./TeamBuilderTray";
 
 interface PokedexBrowserProps {
   items: PokemonListItem[];
@@ -29,6 +31,7 @@ const PAGE_SIZE = 48;
 export function PokedexBrowser({ items, catalogMaxId }: PokedexBrowserProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { favoriteIds } = usePokedexStore();
 
   const state = useMemo(
     () => parseFilterParams(searchParams, catalogMaxId),
@@ -43,8 +46,8 @@ export function PokedexBrowser({ items, catalogMaxId }: PokedexBrowserProps) {
     searchOverride && searchOverride.base === state.q
       ? searchOverride.value
       : state.q;
-  const [sortOpen, setSortOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -73,10 +76,12 @@ export function PokedexBrowser({ items, catalogMaxId }: PokedexBrowserProps) {
     return () => clearTimeout(timer);
   }, [searchInput, state, commitState]);
 
-  const filtered = useMemo(
-    () => applyFiltersAndSort(items, state),
-    [items, state]
-  );
+  const filtered = useMemo(() => {
+    const base = applyFiltersAndSort(items, state);
+    if (!favoritesOnly) return base;
+    const favSet = new Set(favoriteIds);
+    return base.filter((p) => favSet.has(p.id));
+  }, [favoriteIds, favoritesOnly, items, state]);
 
   const visibleItems = useMemo(
     () => filtered.slice(0, visibleCount),
@@ -103,51 +108,67 @@ export function PokedexBrowser({ items, catalogMaxId }: PokedexBrowserProps) {
     return () => observer.disconnect();
   }, [hasMore, filtered.length]);
 
-  function clearAllFilters() {
+  const clearAllFilters = useCallback(() => {
     setSearchOverride(null);
+    setFavoritesOnly(false);
     commitState(createDefaultFilterState(catalogMaxId));
-  }
+  }, [catalogMaxId, commitState]);
+
+  const handleToggleType = useCallback(
+    (type: PokemonType) => {
+      if (state.types.includes(type)) {
+        commitState({
+          ...state,
+          types: state.types.filter((t) => t !== type),
+        });
+      } else if (state.types.length < 2) {
+        commitState({
+          ...state,
+          types: [...state.types, type],
+        });
+      }
+    },
+    [commitState, state]
+  );
+
+  const handleRandomPokemon = useCallback(() => {
+    const pool = filtered.length > 0 ? filtered : items;
+    if (pool.length === 0) return;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    try {
+      sessionStorage.setItem("pokedex:returnUrl", currentUrl);
+    } catch {
+      // Ignore storage errors
+    }
+    router.push(`/pokemon/${pick.id}`);
+  }, [currentUrl, filtered, items, router]);
 
   return (
     <div className="mx-auto w-full max-w-[1200px] px-6 pb-16 sm:px-8">
       <PokedexHeader
         activeGen={state.gen}
-        hasCustomSort={state.sort !== "id-asc"}
+        activeSort={state.sort}
+        activeTypes={state.types}
         activeFilterCount={activeFilterCount}
-        onOpenSort={() => setSortOpen(true)}
+        onSelectGen={(gen) => commitState({ ...state, gen })}
+        onSelectSort={(sort) => commitState({ ...state, sort })}
+        onToggleType={handleToggleType}
+        onRandomPokemon={handleRandomPokemon}
         onOpenFilter={() => setFilterOpen(true)}
       />
 
-      {/* Search bar */}
-      <div className="relative mt-2">
-        <Search
-          className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#747476]"
-          aria-hidden="true"
-        />
-        <input
-          type="search"
-          value={searchInput}
-          onChange={(e) =>
-            setSearchOverride({ base: state.q, value: e.target.value })
-          }
-          placeholder="What Pokémon are you looking for?"
-          aria-label="Search Pokémon by name or National Pokédex number"
-          className="h-[52px] w-full rounded-[10px] bg-[#F2F2F2] pl-11 pr-11 text-[15px] text-[#17171B] placeholder:text-[#747476] focus:outline-none focus:ring-2 focus:ring-[#EA5D60]/40"
-        />
-        {searchInput && (
-          <button
-            type="button"
-            onClick={() => {
-              setSearchOverride(null);
-              commitState({ ...state, q: "" });
-            }}
-            aria-label="Clear search"
-            className="absolute right-3 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-[#747476] hover:bg-black/5 hover:text-[#17171B]"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        )}
-      </div>
+      {/* 8. Expandable Search Bar */}
+      <ExpandableSearchBar
+        value={searchInput}
+        onChange={(val) => setSearchOverride({ base: state.q, value: val })}
+        onClear={() => {
+          setSearchOverride(null);
+          commitState({ ...state, q: "" });
+        }}
+      />
+
+      {/* 9. Velocity-Tilt Team Builder + 2. Hold to Confirm + 6. Progress Export */}
+      <TeamBuilderTray onResetFilters={clearAllFilters} />
 
       {/* Active Filter Chips */}
       {activeFilterCount > 0 && (
@@ -257,11 +278,28 @@ export function PokedexBrowser({ items, catalogMaxId }: PokedexBrowserProps) {
         </div>
       )}
 
-      {/* Results count */}
-      <div className="mt-4 flex items-center justify-between text-[12px] font-medium text-[#747476] tabular-nums">
+      {/* Results count + Favorites filter toggle */}
+      <div className="mt-4 flex items-center justify-between gap-3 text-[12px] font-medium text-[#747476] tabular-nums">
         <span>
           Showing {visibleItems.length} of {filtered.length} Pokémon
         </span>
+
+        <button
+          type="button"
+          onClick={() => setFavoritesOnly((prev) => !prev)}
+          aria-pressed={favoritesOnly}
+          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold transition-colors ${
+            favoritesOnly
+              ? "bg-[#EA5D60] text-white"
+              : "bg-[#F2F2F2] text-[#17171B] hover:bg-[#E5E5E7]"
+          }`}
+        >
+          <Heart
+            className={`h-3.5 w-3.5 ${favoritesOnly ? "fill-white" : "text-[#EA5D60]"}`}
+            aria-hidden="true"
+          />
+          <span>Favorites ({favoriteIds.length})</span>
+        </button>
       </div>
 
       {/* Card grid or empty state */}
@@ -271,8 +309,9 @@ export function PokedexBrowser({ items, catalogMaxId }: PokedexBrowserProps) {
             No Pokémon found
           </p>
           <p className="mt-1.5 max-w-sm text-[14px] text-[#747476]">
-            Try clearing some filters or searching by a different name or
-            National Pokédex number.
+            {favoritesOnly
+              ? "Tap the heart on any Pokémon card to add it to your favorites."
+              : "Try clearing some filters or searching by a different name or National Pokédex number."}
           </p>
           <button
             type="button"
@@ -311,13 +350,6 @@ export function PokedexBrowser({ items, catalogMaxId }: PokedexBrowserProps) {
           )}
         </>
       )}
-
-      <SortSheet
-        open={sortOpen}
-        value={state.sort}
-        onOpenChange={setSortOpen}
-        onSelect={(sort) => commitState({ ...state, sort })}
-      />
 
       <FilterSheet
         open={filterOpen}
